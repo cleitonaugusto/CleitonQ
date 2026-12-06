@@ -133,11 +133,15 @@ mod pkcs11_impl {
             let ctx = Arc::new(ctx);
 
             let seed = Self::retrieve_seed(&ctx, &config)?;
-            let sk = SigningKey::from_seed_bytes(&seed)
-                .map_err(|_| Pkcs11SignerError::InvalidSeed)?;
+            let sk =
+                SigningKey::from_seed_bytes(&seed).map_err(|_| Pkcs11SignerError::InvalidSeed)?;
             let verifying_key = sk.verifying_key();
 
-            Ok(Self { ctx, config, verifying_key })
+            Ok(Self {
+                ctx,
+                config,
+                verifying_key,
+            })
         }
 
         /// Imports a seed into the HSM token.
@@ -152,13 +156,16 @@ mod pkcs11_impl {
             ctx.initialize(CInitializeArgs::new(CInitializeFlags::OS_LOCKING_OK))
                 .map_err(|e| Pkcs11SignerError::Init(e.to_string()))?;
 
-            let slot = Slot::try_from(config.slot)
-                .map_err(|_| Pkcs11SignerError::Slot(config.slot))?;
+            let slot =
+                Slot::try_from(config.slot).map_err(|_| Pkcs11SignerError::Slot(config.slot))?;
             let session = ctx
                 .open_rw_session(slot)
                 .map_err(|e| Pkcs11SignerError::Session(e.to_string()))?;
             session
-                .login(UserType::User, Some(&AuthPin::new(config.pin.clone().into())))
+                .login(
+                    UserType::User,
+                    Some(&AuthPin::new(config.pin.clone().into())),
+                )
                 .map_err(|e| Pkcs11SignerError::Login(e.to_string()))?;
 
             let template = vec![
@@ -179,13 +186,16 @@ mod pkcs11_impl {
             ctx: &Pkcs11,
             config: &Pkcs11Config,
         ) -> Result<Zeroizing<Vec<u8>>, Pkcs11SignerError> {
-            let slot = Slot::try_from(config.slot)
-                .map_err(|_| Pkcs11SignerError::Slot(config.slot))?;
+            let slot =
+                Slot::try_from(config.slot).map_err(|_| Pkcs11SignerError::Slot(config.slot))?;
             let session = ctx
                 .open_rw_session(slot)
                 .map_err(|e| Pkcs11SignerError::Session(e.to_string()))?;
             session
-                .login(UserType::User, Some(&AuthPin::new(config.pin.clone().into())))
+                .login(
+                    UserType::User,
+                    Some(&AuthPin::new(config.pin.clone().into())),
+                )
                 .map_err(|e| Pkcs11SignerError::Login(e.to_string()))?;
 
             let template = vec![
@@ -205,7 +215,11 @@ mod pkcs11_impl {
                 .map_err(|e| Pkcs11SignerError::GetAttribute(e.to_string()))?;
 
             let seed_bytes = attrs.into_iter().find_map(|a| {
-                if let Attribute::Value(v) = a { Some(v) } else { None }
+                if let Attribute::Value(v) = a {
+                    Some(v)
+                } else {
+                    None
+                }
             });
 
             match seed_bytes {
@@ -257,17 +271,17 @@ mod pkcs11_impl {
     impl core::fmt::Display for Pkcs11SignerError {
         fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
             match self {
-                Self::Library(e)      => write!(f, "PKCS#11 library load error: {e}"),
-                Self::Init(e)         => write!(f, "PKCS#11 C_Initialize error: {e}"),
-                Self::Slot(s)         => write!(f, "PKCS#11 slot {s} not found"),
-                Self::Session(e)      => write!(f, "PKCS#11 open session error: {e}"),
-                Self::Login(e)        => write!(f, "PKCS#11 C_Login error: {e}"),
-                Self::FindObject(e)   => write!(f, "PKCS#11 C_FindObjects error: {e}"),
-                Self::KeyNotFound(l)  => write!(f, "PKCS#11 key label '{l}' not found"),
+                Self::Library(e) => write!(f, "PKCS#11 library load error: {e}"),
+                Self::Init(e) => write!(f, "PKCS#11 C_Initialize error: {e}"),
+                Self::Slot(s) => write!(f, "PKCS#11 slot {s} not found"),
+                Self::Session(e) => write!(f, "PKCS#11 open session error: {e}"),
+                Self::Login(e) => write!(f, "PKCS#11 C_Login error: {e}"),
+                Self::FindObject(e) => write!(f, "PKCS#11 C_FindObjects error: {e}"),
+                Self::KeyNotFound(l) => write!(f, "PKCS#11 key label '{l}' not found"),
                 Self::GetAttribute(e) => write!(f, "PKCS#11 C_GetAttributeValue error: {e}"),
-                Self::SeedLength(n)   => write!(f, "PKCS#11 seed length {n} != 32"),
-                Self::InvalidSeed     => write!(f, "PKCS#11 seed is not a valid ML-DSA-87 seed"),
-                Self::Import(e)       => write!(f, "PKCS#11 C_CreateObject error: {e}"),
+                Self::SeedLength(n) => write!(f, "PKCS#11 seed length {n} != 32"),
+                Self::InvalidSeed => write!(f, "PKCS#11 seed is not a valid ML-DSA-87 seed"),
+                Self::Import(e) => write!(f, "PKCS#11 C_CreateObject error: {e}"),
             }
         }
     }
@@ -387,7 +401,10 @@ mod pkcs11_impl {
             let vk = signer.verifying_key();
 
             let packet = signer.sign(b"DISARM", 10).expect("sign failed");
-            assert!(vk.verify(&packet, 10).is_none(), "nonce 10 must not pass last=10");
+            assert!(
+                vk.verify(&packet, 10).is_none(),
+                "nonce 10 must not pass last=10"
+            );
             assert!(vk.verify(&packet, 9).is_some(), "nonce 10 must pass last=9");
         }
 
@@ -436,9 +453,8 @@ pub use pkcs11_impl::{Pkcs11Config, Pkcs11Signer, Pkcs11SignerError};
 
 #[cfg(feature = "tpm2")]
 mod tpm2_impl {
-    use zeroize::Zeroizing;
+    use std::str::FromStr;
     use tss_esapi::{
-        Context, TctiNameConf,
         attributes::NvIndexAttributesBuilder,
         handles::{NvIndexHandle, NvIndexTpmHandle},
         interface_types::{
@@ -448,9 +464,10 @@ mod tpm2_impl {
             // different types in this API and are not interchangeable.
             resource_handles::{NvAuth, Provision},
         },
-        structures::{NvPublicBuilder, MaxNvBuffer, Auth},
+        structures::{Auth, MaxNvBuffer, NvPublicBuilder},
+        Context, TctiNameConf,
     };
-    use std::str::FromStr;
+    use zeroize::Zeroizing;
 
     use crate::dsa::{SigningKey, VerifyingKey};
     use crate::signer::{Signer, SignerError};
@@ -479,9 +496,9 @@ mod tpm2_impl {
     impl Default for Tpm2Config {
         fn default() -> Self {
             Self {
-                tcti:     "device:/dev/tpmrm0".into(),
+                tcti: "device:/dev/tpmrm0".into(),
                 nv_index: TPM2_NV_INDEX_MLDSA_SEED,
-                auth:     String::new(),
+                auth: String::new(),
             }
         }
     }
@@ -516,23 +533,23 @@ mod tpm2_impl {
         /// derives the verifying key. The seed is zeroized after derivation.
         pub fn new(config: Tpm2Config) -> Result<Self, Tpm2SignerError> {
             let seed = Self::read_seed_from_nv(&config)?;
-            let sk = SigningKey::from_seed_bytes(&seed)
-                .map_err(|_| Tpm2SignerError::InvalidSeed)?;
+            let sk =
+                SigningKey::from_seed_bytes(&seed).map_err(|_| Tpm2SignerError::InvalidSeed)?;
             let verifying_key = sk.verifying_key();
-            Ok(Self { config, verifying_key })
+            Ok(Self {
+                config,
+                verifying_key,
+            })
         }
 
         /// Writes a 32-byte seed to the TPM2 NV index.
         ///
         /// Run during key ceremony. The seed file should be shredded after this call.
-        pub fn provision_seed(
-            config: &Tpm2Config,
-            seed: &[u8; 32],
-        ) -> Result<(), Tpm2SignerError> {
+        pub fn provision_seed(config: &Tpm2Config, seed: &[u8; 32]) -> Result<(), Tpm2SignerError> {
             let tcti = TctiNameConf::from_str(&config.tcti)
                 .map_err(|e| Tpm2SignerError::Tcti(e.to_string()))?;
-            let mut ctx = Context::new(tcti)
-                .map_err(|e| Tpm2SignerError::Context(e.to_string()))?;
+            let mut ctx =
+                Context::new(tcti).map_err(|e| Tpm2SignerError::Context(e.to_string()))?;
 
             let nv_index = NvIndexTpmHandle::new(config.nv_index)
                 .map_err(|e| Tpm2SignerError::NvIndex(e.to_string()))?;
@@ -560,9 +577,11 @@ mod tpm2_impl {
             // Using it directly avoids re-deriving one through tr_from_tpm_public,
             // which reads the index's public area and fails authorisation when it
             // is wrapped in a session it does not need.
-            let nv_handle: NvIndexHandle = ctx.execute_with_nullauth_session(|ctx| {
-                ctx.nv_define_space(Provision::Owner, Some(auth.clone()), nv_public)
-            }).map_err(|e: tss_esapi::Error| Tpm2SignerError::NvDefine(e.to_string()))?;
+            let nv_handle: NvIndexHandle = ctx
+                .execute_with_nullauth_session(|ctx| {
+                    ctx.nv_define_space(Provision::Owner, Some(auth.clone()), nv_public)
+                })
+                .map_err(|e: tss_esapi::Error| Tpm2SignerError::NvDefine(e.to_string()))?;
 
             let data = MaxNvBuffer::try_from(seed.to_vec())
                 .map_err(|e| Tpm2SignerError::NvWrite(e.to_string()))?;
@@ -576,7 +595,8 @@ mod tpm2_impl {
 
             ctx.execute_with_nullauth_session(|ctx| {
                 ctx.nv_write(NvAuth::NvIndex(nv_handle), nv_handle, data, 0)
-            }).map_err(|e: tss_esapi::Error| Tpm2SignerError::NvWrite(e.to_string()))?;
+            })
+            .map_err(|e: tss_esapi::Error| Tpm2SignerError::NvWrite(e.to_string()))?;
 
             Ok(())
         }
@@ -584,8 +604,8 @@ mod tpm2_impl {
         fn read_seed_from_nv(config: &Tpm2Config) -> Result<Zeroizing<Vec<u8>>, Tpm2SignerError> {
             let tcti = TctiNameConf::from_str(&config.tcti)
                 .map_err(|e| Tpm2SignerError::Tcti(e.to_string()))?;
-            let mut ctx = Context::new(tcti)
-                .map_err(|e| Tpm2SignerError::Context(e.to_string()))?;
+            let mut ctx =
+                Context::new(tcti).map_err(|e| Tpm2SignerError::Context(e.to_string()))?;
 
             let nv_index = NvIndexTpmHandle::new(config.nv_index)
                 .map_err(|e| Tpm2SignerError::NvIndex(e.to_string()))?;
@@ -602,9 +622,11 @@ mod tpm2_impl {
             ctx.tr_set_auth(nv_handle.into(), auth)
                 .map_err(|e| Tpm2SignerError::Auth(e.to_string()))?;
 
-            let data = ctx.execute_with_nullauth_session(|ctx| {
-                ctx.nv_read(NvAuth::NvIndex(nv_handle), nv_handle, 32, 0)
-            }).map_err(|e: tss_esapi::Error| Tpm2SignerError::NvRead(e.to_string()))?;
+            let data = ctx
+                .execute_with_nullauth_session(|ctx| {
+                    ctx.nv_read(NvAuth::NvIndex(nv_handle), nv_handle, 32, 0)
+                })
+                .map_err(|e: tss_esapi::Error| Tpm2SignerError::NvRead(e.to_string()))?;
 
             let bytes = data.to_vec();
             if bytes.len() != 32 {
@@ -649,15 +671,15 @@ mod tpm2_impl {
     impl core::fmt::Display for Tpm2SignerError {
         fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
             match self {
-                Self::Tcti(e)       => write!(f, "TPM2 TCTI error: {e}"),
-                Self::Context(e)    => write!(f, "TPM2 context error: {e}"),
-                Self::NvIndex(e)    => write!(f, "TPM2 NV index error: {e}"),
-                Self::NvDefine(e)   => write!(f, "TPM2 nv_define_space error: {e}"),
-                Self::NvWrite(e)    => write!(f, "TPM2 nv_write error: {e}"),
-                Self::NvRead(e)     => write!(f, "TPM2 nv_read error: {e}"),
-                Self::Auth(e)       => write!(f, "TPM2 auth value error: {e}"),
+                Self::Tcti(e) => write!(f, "TPM2 TCTI error: {e}"),
+                Self::Context(e) => write!(f, "TPM2 context error: {e}"),
+                Self::NvIndex(e) => write!(f, "TPM2 NV index error: {e}"),
+                Self::NvDefine(e) => write!(f, "TPM2 nv_define_space error: {e}"),
+                Self::NvWrite(e) => write!(f, "TPM2 nv_write error: {e}"),
+                Self::NvRead(e) => write!(f, "TPM2 nv_read error: {e}"),
+                Self::Auth(e) => write!(f, "TPM2 auth value error: {e}"),
                 Self::SeedLength(n) => write!(f, "TPM2 seed length {n} != 32"),
-                Self::InvalidSeed   => write!(f, "TPM2 seed is not a valid ML-DSA-87 seed"),
+                Self::InvalidSeed => write!(f, "TPM2 seed is not a valid ML-DSA-87 seed"),
             }
         }
     }
@@ -682,9 +704,9 @@ mod tpm2_impl {
         #[ignore = "requires swtpm — run in CI with tpm2.yml workflow"]
         fn tpm2_swtpm_roundtrip() {
             let config = Tpm2Config {
-                tcti:     "swtpm:port=2321".into(),
+                tcti: "swtpm:port=2321".into(),
                 nv_index: TPM2_NV_INDEX_MLDSA_SEED,
-                auth:     "testauth".into(),
+                auth: "testauth".into(),
             };
             let seed = [0x77u8; 32];
             Tpm2Signer::provision_seed(&config, &seed)
