@@ -9,7 +9,7 @@ fn main() {
     println!("=== CleitonQ — Financial Transfer Demo ===\n");
 
     // 1. Key generation (provisioning, once)
-    let keypair = KemKeyPair::generate();
+    let _kem = KemKeyPair::generate();
     let gs_sk = SigningKey::generate();
     let gs_vk = gs_sk.verifying_key();
 
@@ -63,7 +63,7 @@ fn main() {
     println!("\n[4] INTEGRITY (TAMPERING TEST)");
     let mut tampered = packet.clone();
     tampered[0] ^= 0xFF; // flip first byte
-    if let Some(_) = gs_vk.verify(&tampered, 0) {
+    if gs_vk.verify(&tampered, 0).is_some() {
         println!("   ❌ Tampering aceito - VULNERABILIDADE! Pacote modificado aceito.");
     } else {
         println!("   ✓ Tampering rejeitado - assinatura constante-time invalid (any byte change detected)");

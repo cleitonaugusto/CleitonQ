@@ -2,7 +2,7 @@
 
 //! Sealed channel — ChaCha20-Poly1305 AEAD for authenticated-encrypted payloads.
 //!
-//! Adds **confidentiality** to the CleitonQ stack. [`AuthChannel`] authenticates
+//! Adds **confidentiality** to the CleitonQ stack. [`AuthChannel`](crate::channel::AuthChannel) authenticates
 //! commands in plaintext — a passive RF listener can read waypoints, ARM/DISARM,
 //! altitude targets. [`SealedChannel`] makes every byte opaque while keeping the
 //! same anti-replay and domain-separation guarantees.

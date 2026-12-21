@@ -8,6 +8,28 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Fixed
+
+- `cleitonq_chunk`: a received fragment whose `data_len` exceeded the 245-byte
+  buffer made reassembly panic. A single forged frame could crash the receiver;
+  it is now rejected with an error. `CleitonqSignedCmdFragment::new` now refuses
+  payloads over the MAVLink v2 limit of 255 bytes, which could overflow the
+  one-byte chunk counter. The module had no tests; it now has six, including
+  forged lengths and missing or duplicated chunks.
+- `no_std + alloc` and the Cortex-M4F build failed because the chunk module used
+  `String` and `format!` without importing them from `alloc`.
+- Clippy (`-D warnings`) and rustdoc failures in the chunk module, the two new
+  examples and the `cleitonq-verify` help text; the examples and the benchmark now
+  declare `required-features = ["std"]`.
+
+### Changed
+
+- Python bindings build one abi3 wheel for CPython 3.8+, versioned with the crate.
+- Removed a compiled extension module, bytecode and IDE files from version control.
+
+
 ### Fixed
 
 - The MAVLink evidence claims were wider than the measurements behind them, in

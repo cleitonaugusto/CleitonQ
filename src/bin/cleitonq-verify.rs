@@ -13,11 +13,14 @@
 //!                                window_end || packet_count || commitment )
 //!
 //! Subcommands:
+//!
+//! ```text
 //!   gen-key --out <prefix>                       write <prefix>.sk / <prefix>.vk
 //!   emit --sk <f> --macs <f> --out <f> \
 //!        --anchor-nonce N --window-start N --window-end N
 //!   verify --vk <f> --macs <f> --anchor <f> [--last-nonce N]
 //!   demo                                         self-contained round-trip
+//! ```
 //!
 //! The MAC archive (`--macs`) is a raw file of concatenated 32-byte tags.
 

@@ -51,9 +51,23 @@ jobs:
           name: wheels-windows
           path: cleitonq-python/dist
 
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: cleitonq-python
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-sdist
+          path: cleitonq-python/dist
+
   publish:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux, macos, windows]
+    needs: [linux, macos, windows, sdist]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

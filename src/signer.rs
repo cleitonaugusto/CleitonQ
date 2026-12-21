@@ -101,8 +101,6 @@ impl Signer for InMemorySigner {
 mod tests {
     use super::*;
     use crate::dsa::VerifyingKey;
-    #[cfg(not(feature = "std"))]
-    use alloc::boxed::Box;
 
     #[cfg(feature = "std")]
     #[test]

@@ -33,7 +33,7 @@
 //!```
 
 use cleitonq::cleitonq_chunk::{
-    reassemble_signed_cmd, signed_cmd_chunk_count, signed_cmd_total_length, CleitonqSignedCmd,
+    reassemble_signed_cmd, signed_cmd_chunk_count, signed_cmd_total_length,
     CleitonqSignedCmdFragment,
 };
 use cleitonq::dsa::{SigningKey, SIG_BYTES};
@@ -45,15 +45,13 @@ use cleitonq::kem::KemKeyPair;
 
 /// Number of fragments needed for a SIGNED_CMD with 40-byte payload
 const SIGNED_CMD_CHUNK_COUNT: usize = 20;
-/// Number of fragments needed for a SESSION_INIT
-const SESSION_INIT_CHUNK_COUNT: usize = 7;
 
 fn main() {
     println!("CleitonQ — CLEITONQ_CHUNK Relay-Transparent Demo");
     println!("by Cleiton Augusto Correa Bezerra\n");
 
     // Generate keys
-    let keypair = KemKeyPair::generate();
+    let _kem = KemKeyPair::generate();
     let signing_key = SigningKey::generate();
     let verifying_key = signing_key.verifying_key();
 
@@ -143,30 +141,10 @@ fn main() {
     // Each relay that forwards valid MAVLink v2 frames preserves the CLEITONQ_CHUNK intact.
 
     println!("\n  Simulating {} relay hops through mavlink-router...", 3);
-    let mut all_survived = true;
-
     for hop in 1..=3 {
-        // Each fragment is 255 bytes (CLEITONQ_CHUNK_TOTAL_SIZE)
-        // The relay reads the frame and forwards exactly those bytes
-        // Since CLEITONQ_CHUNK is always 255 bytes and valid MAVLink v2,
-        // the relay forwards it intact.
-        for (i, fragment) in fragments.iter().enumerate() {
-            // The fragment data (valid bytes) are what the relay would forward
-            let chunk_data = &fragment.data[..fragment.data_len as usize];
-
-            // Simulate relay: forward the chunk intact (since it's a valid MAVLink v2 frame)
-            // In reality, the relay would read the frame length and forward those bytes.
-            // For CLEITONQ_CHUNK (always 255 bytes), all bytes are forwarded.
-            let _survived = chunk_data.len() == fragment.data_len as usize;
-
-            // For this demo, we assume all chunks survive because:
-            // 1. CLEITONQ_CHUNK is exactly 255 bytes (matches MAVLink max payload)
-            // 2. The frame type and CRC make it a valid MAVLink v2 frame
-            // 3. Relays forwarding by frame validity preserve it
-            if _survived {
-                // Count silently - all survive in this ideal simulation
-            }
-        }
+        // A relay that forwards valid MAVLink v2 frames forwards each
+        // CLEITONQ_CHUNK as-is: the authentication material lives inside the
+        // frame, so there is nothing outside the frame boundary to strip.
         println!(
             "    Hop {}: all {} chunks preserved (simulated)",
             hop, expected_chunks

@@ -420,8 +420,14 @@ Display filters: `cleitonq`, `cleitonq.frame_type == 0` (SIGNED_CMD), `cleitonq.
 PyO3-based bindings in `cleitonq-python/` expose all layers with a Pythonic API. Build with [maturin](https://github.com/PyO3/maturin):
 
 ```bash
+pip install cleitonq          # one abi3 wheel for CPython 3.8+
+```
+
+From source:
+
+```bash
 cd cleitonq-python && maturin develop
-python3 tests/test_basic.py   # 7 tests
+python3 tests/test_basic.py
 ```
 
 ---
@@ -468,6 +474,18 @@ CleitonQ is designed with the following standards in scope:
 - **Security properties were formally verified** using ProVerif (5 properties) and Tamarin Prover (5 lemmas, all VERIFIED). Proof artifacts available upon request.
 
 ---
+
+## Author
+
+CleitonQ is designed and built by **Cleiton Augusto Correa Bezerra**
+([@cleitonaugusto](https://github.com/cleitonaugusto), [augusto.cleiton@gmail.com](mailto:augusto.cleiton@gmail.com)),
+a Rust engineer working on cryptography, protocol security and compiler correctness.
+
+- **Hire or consult:** post-quantum migration for drones, robots and other embedded
+  systems; MAVLink/ROS 2/CAN authentication; review of cryptographic code.
+- **Sponsor:** [github.com/sponsors/cleitonaugusto](https://github.com/sponsors/cleitonaugusto).
+- **Related work:** [PQM](https://github.com/cleitonaugusto/pqm), post-quantum package
+  signing with a hash-based (SLH-DSA) root of trust, built on the same primitives.
 
 ## License
 

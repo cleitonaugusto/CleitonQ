@@ -8,3 +8,7 @@ Cargo.lock
 /.vscode/
 __pycache__/
 *.pyc
+
+/.idea/
+/roadmap_atual.md
+*.so

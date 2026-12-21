@@ -240,10 +240,11 @@ impl fmt::Display for Error {
 #[cfg(feature = "std")]
 impl std::error::Error for Error {}
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 mod tests {
     use super::*;
 
+    #[cfg(feature = "std")]
     fn ss_bytes(ss: &impl AsRef<[u8]>) -> Vec<u8> {
         ss.as_ref().to_vec()
     }

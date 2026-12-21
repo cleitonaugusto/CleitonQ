@@ -22,7 +22,7 @@
 //! - chunk_seq        : uint8   (1B) — 0-based fragment index
 //! - chunk_count      : uint8   (1B) — total fragments for this payload
 //! - data_len         : uint8   (1B) — valid bytes in data[] for this chunk
-//! - data             : uint8[245] — fragment bytes (last chunk may be smaller)
+//! - data             : `uint8[245]` — fragment bytes (last chunk may be smaller)
 //!
 //! Total CLEITONQ_CHUNK message is always 255 bytes. Max 245 bytes of payload
 //! data per chunk. A SIGNED_CMD with 40-byte payload requires 20 chunks; a
@@ -39,8 +39,8 @@
 //! - target_component : uint8    (1B)
 //! - nonce            : uint64   (8B) — monotonically increasing anti-replay counter
 //! - payload_len      : uint16   (2B) — length of original MAVLink payload
-//! - payload          : uint8[]       — original MAVLink payload bytes
-//! - signature        : uint8[4627]      — ML-DSA-87 signature over (payload || nonce LE)
+//! - payload          : `uint8[]`       — original MAVLink payload bytes
+//! - signature        : `uint8[4627]`      — ML-DSA-87 signature over (payload || nonce LE)
 //!
 //! Total: 14 + payload_len + 4627 bytes. For COMMAND_LONG (payload=40B): 4681 bytes → 20 chunks.
 //!
@@ -52,7 +52,7 @@
 //! Wire layout (all little-endian, reassembled):
 //! - initiator_system : uint8       (1B)  — system_id of the initiating GCS
 //! - timestamp        : uint64      (8B)  — microseconds since epoch (handshake anti-replay)
-//! - kem_ciphertext   : uint8[1568]        — ML-KEM-1024 ciphertext
+//! - kem_ciphertext   : `uint8[1568]`        — ML-KEM-1024 ciphertext
 //!
 //! Total: 1577 bytes → 7 chunks.
 //!
@@ -67,30 +67,32 @@
 //!
 //! # Example
 //!
-//! ```rust,no_run,ignore
-//! use cleitonq::cleitonq_chunk::{CleitonqSignedCmdFragment, CleitonqSignedCmd, reassemble_signed_cmd};
+//! ```rust
+//! use cleitonq::cleitonq_chunk::{reassemble_signed_cmd, CleitonqSignedCmdFragment};
+//! use cleitonq::dsa::SIG_BYTES;
 //!
-//! // Ground station: sign a command and split into chunks
-//! let sig: [u8; 4627] = ...; // ML-DSA-87 signature
+//! // Ground station: sign a command, then split it into chunks.
+//! let sig = [0u8; SIG_BYTES]; // ML-DSA-87 signature over (payload || nonce LE)
 //! let payload = b"thrust=9.81";
 //! let fragments = CleitonqSignedCmdFragment::new(
-//!     1,              // original_msg_id
-//!     1,              // target_system
-//!     1,              // target_component
-//!     1,              // nonce
+//!     1, // original_msg_id
+//!     1, // target_system
+//!     1, // target_component
+//!     1, // nonce
 //!     payload,
 //!     &sig,
 //! );
 //!
-//! // Sender transmits each fragment as a CLEITONQ_CHUNK (msg_id 50000)
-//! // over MAVLink. Any relay forwards them as valid MAVLink frames.
+//! // Each fragment travels as a CLEITONQ_CHUNK (msg_id 50000); relays forward
+//! // them as ordinary MAVLink v2 frames.
 //!
-//! // Drone: reassemble and verify
-//! let signed_cmd = reassemble_signed_cmd(&fragments).expect("all chunks received");
-//! // signed_cmd now contains the original MAVLink command with non-repudiable signature
+//! // Drone: reassemble, then verify the ML-DSA-87 signature before acting.
+//! let cmd = reassemble_signed_cmd(&fragments).expect("all chunks received");
+//! assert_eq!(cmd.payload, payload);
+//! ```
 //!
-//! // Full roundtrip with SESSION_INIT similarly uses
-//! // CleitonqSessionInitFragment::new() and reassemble_session_init().
+//! A SESSION_INIT round trip works the same way with
+//! `CleitonqSessionInitFragment::new()` and `reassemble_session_init()`.
 //!
 //! # Safety
 //!
@@ -125,6 +127,8 @@
 
 // ── Module imports ──────────────────────────────────────────────────────
 
+use alloc::format;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cmp::min;
 use core::convert::TryInto;
@@ -222,6 +226,9 @@ pub struct CleitonqSessionInit {
     pub kem_ciphertext: [u8; 1568],
 }
 
+/// Largest payload a MAVLink v2 frame can carry.
+pub const MAX_MAVLINK_PAYLOAD: usize = 255;
+
 // ── Chunk creation ─────────────────────────────────────────────────────
 
 impl CleitonqSignedCmdFragment {
@@ -239,6 +246,10 @@ impl CleitonqSignedCmdFragment {
     /// # Returns
     /// A vector of fragments, one per chunk. The number of fragments is
     /// `ceil(total_length / 245)` where total_length = 14 + payload.len() + 4627.
+    ///
+    /// # Panics
+    /// If `payload` is longer than [`MAX_MAVLINK_PAYLOAD`] (255 bytes, the
+    /// MAVLink v2 limit), which would overflow the one-byte chunk counter.
     pub fn new(
         original_msg_id: u16,
         target_system: u8,
@@ -247,6 +258,10 @@ impl CleitonqSignedCmdFragment {
         payload: &[u8],
         signature: &[u8; SIG_BYTES],
     ) -> Vec<Self> {
+        assert!(
+            payload.len() <= MAX_MAVLINK_PAYLOAD,
+            "MAVLink payload longer than 255 bytes"
+        );
         // Total reassembled payload length: 14 + payload_len + 4627
         let payload_len = payload.len() as u16;
         let total_length = 14 + payload_len + SIG_BYTES as u16;
@@ -264,9 +279,7 @@ impl CleitonqSignedCmdFragment {
         // Split into 245-byte chunks
         const CHUNK_DATA_LIMIT: usize = 245;
         let mut fragments = Vec::new();
-        let mut chunk_idx = 0;
-
-        for chunk_start in (0..serialized.len()).step_by(CHUNK_DATA_LIMIT) {
+        for (chunk_idx, chunk_start) in (0..serialized.len()).step_by(CHUNK_DATA_LIMIT).enumerate() {
             let chunk_end = min(serialized.len(), chunk_start + CHUNK_DATA_LIMIT);
             let chunk_data = &serialized[chunk_start..chunk_end];
             let data_len = chunk_data.len() as u8;
@@ -284,7 +297,6 @@ impl CleitonqSignedCmdFragment {
 
             fragment.data[..chunk_data.len()].copy_from_slice(chunk_data);
             fragments.push(fragment);
-            chunk_idx += 1;
         }
 
         // Set chunk_count for all fragments
@@ -322,9 +334,7 @@ impl CleitonqSessionInitFragment {
         // Split into 245-byte chunks
         const CHUNK_DATA_LIMIT: usize = 245;
         let mut fragments = Vec::new();
-        let mut chunk_idx = 0;
-
-        for chunk_start in (0..serialized.len()).step_by(CHUNK_DATA_LIMIT) {
+        for (chunk_idx, chunk_start) in (0..serialized.len()).step_by(CHUNK_DATA_LIMIT).enumerate() {
             let chunk_end = min(serialized.len(), chunk_start + CHUNK_DATA_LIMIT);
             let chunk_data = &serialized[chunk_start..chunk_end];
             let data_len = chunk_data.len() as u8;
@@ -341,7 +351,6 @@ impl CleitonqSessionInitFragment {
 
             fragment.data[..chunk_data.len()].copy_from_slice(chunk_data);
             fragments.push(fragment);
-            chunk_idx += 1;
         }
 
         // Set chunk_count for all fragments
@@ -372,7 +381,7 @@ pub fn reassemble_signed_cmd(
 
     // Sort fragments by chunk_seq
     let mut sorted = fragments.to_vec();
-    sorted.sort_by(|a, b| a.chunk_seq.cmp(&b.chunk_seq));
+    sorted.sort_by_key(|f| f.chunk_seq);
 
     // Verify we have all chunks: chunk_count must be consistent and we must have exactly chunk_count fragments
     let chunk_count = sorted[0].chunk_count;
@@ -397,7 +406,12 @@ pub fn reassemble_signed_cmd(
     // Reassemble the complete payload by concatenating all chunk data in order
     let mut reassembled = Vec::new();
     for frag in &sorted {
-        reassembled.extend_from_slice(&frag.data[..frag.data_len as usize]);
+        // data_len comes off the wire: never trust it to fit the buffer.
+        let len = frag.data_len as usize;
+        if len > frag.data.len() {
+            return Err(format!("chunk {} claims {} data bytes (max {})", frag.chunk_seq, len, frag.data.len()));
+        }
+        reassembled.extend_from_slice(&frag.data[..len]);
     }
 
     // Parse the reassembled payload
@@ -413,7 +427,7 @@ pub fn reassemble_signed_cmd(
     let payload_len = u16::from_le_bytes([reassembled[12], reassembled[13]]);
 
     // Verify total length
-    let expected_len = 14 + payload_len as usize + SIG_BYTES as usize;
+    let expected_len = 14 + payload_len as usize + SIG_BYTES;
     if reassembled.len() != expected_len {
         return Err(format!(
             "reassembled length {} != expected {}",
@@ -449,7 +463,7 @@ pub fn reassemble_session_init(
 
     // Sort fragments by chunk_seq
     let mut sorted = fragments.to_vec();
-    sorted.sort_by(|a, b| a.chunk_seq.cmp(&b.chunk_seq));
+    sorted.sort_by_key(|f| f.chunk_seq);
 
     // Verify we have all chunks
     let chunk_count = sorted[0].chunk_count;
@@ -474,7 +488,12 @@ pub fn reassemble_session_init(
     // Reassemble the complete payload by concatenating all chunk data in order
     let mut reassembled = Vec::new();
     for frag in &sorted {
-        reassembled.extend_from_slice(&frag.data[..frag.data_len as usize]);
+        // data_len comes off the wire: never trust it to fit the buffer.
+        let len = frag.data_len as usize;
+        if len > frag.data.len() {
+            return Err(format!("chunk {} claims {} data bytes (max {})", frag.chunk_seq, len, frag.data.len()));
+        }
+        reassembled.extend_from_slice(&frag.data[..len]);
     }
 
     // Parse the reassembled payload
@@ -514,8 +533,8 @@ pub fn reassemble_session_init(
 
 /// Calculates the number of CLEITONQ_CHUNK fragments needed for a SIGNED_CMD.
 pub fn signed_cmd_chunk_count(payload_len: usize) -> usize {
-    let total_length = 14 + payload_len + SIG_BYTES as usize;
-    (total_length + 244) / 245 // ceil division
+    let total_length = 14 + payload_len + SIG_BYTES;
+    total_length.div_ceil(245)
 }
 
 /// Calculates the number of CLEITONQ_CHUNK fragments needed for a SESSION_INIT.
@@ -586,5 +605,73 @@ impl fmt::Display for CleitonqSessionInit {
             self.timestamp,
             self.kem_ciphertext.len()
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn signed_fragments(payload: &[u8]) -> Vec<CleitonqSignedCmdFragment> {
+        let sig = [0xA5u8; SIG_BYTES];
+        CleitonqSignedCmdFragment::new(76, 1, 1, 42, payload, &sig)
+    }
+
+    #[test]
+    fn signed_cmd_roundtrip_out_of_order() {
+        let payload = [7u8; 33];
+        let mut frags = signed_fragments(&payload);
+        assert_eq!(frags.len(), signed_cmd_chunk_count(payload.len()));
+        frags.reverse();
+        let cmd = reassemble_signed_cmd(&frags).unwrap();
+        assert_eq!(cmd.original_msg_id, 76);
+        assert_eq!(cmd.nonce, 42);
+        assert_eq!(cmd.payload, payload);
+        assert_eq!(cmd.signature, [0xA5u8; SIG_BYTES]);
+    }
+
+    #[test]
+    fn max_payload_fits_the_chunk_counter() {
+        let frags = signed_fragments(&[1u8; MAX_MAVLINK_PAYLOAD]);
+        assert!(frags.len() <= u8::MAX as usize);
+        assert_eq!(reassemble_signed_cmd(&frags).unwrap().payload.len(), MAX_MAVLINK_PAYLOAD);
+    }
+
+    #[test]
+    #[should_panic(expected = "255 bytes")]
+    fn oversized_payload_is_refused() {
+        signed_fragments(&[0u8; MAX_MAVLINK_PAYLOAD + 1]);
+    }
+
+    #[test]
+    fn forged_data_len_is_an_error_not_a_panic() {
+        let mut frags = signed_fragments(&[0u8; 10]);
+        frags[0].data_len = 255;
+        assert!(reassemble_signed_cmd(&frags).is_err());
+
+        let mut init = CleitonqSessionInitFragment::new(1, 9, &[3u8; 1568]);
+        init[2].data_len = 250;
+        assert!(reassemble_session_init(&init).is_err());
+    }
+
+    #[test]
+    fn missing_or_duplicate_chunks_are_rejected() {
+        let frags = signed_fragments(&[0u8; 10]);
+        assert!(reassemble_signed_cmd(&frags[1..]).is_err());
+        let mut dup = frags.clone();
+        dup[1] = dup[0].clone();
+        assert!(reassemble_signed_cmd(&dup).is_err());
+        assert!(reassemble_signed_cmd(&[]).is_err());
+    }
+
+    #[test]
+    fn session_init_roundtrip() {
+        let ct = [9u8; 1568];
+        let frags = CleitonqSessionInitFragment::new(3, 123_456, &ct);
+        assert_eq!(frags.len(), session_init_chunk_count());
+        let init = reassemble_session_init(&frags).unwrap();
+        assert_eq!(init.initiator_system, 3);
+        assert_eq!(init.timestamp, 123_456);
+        assert_eq!(init.kem_ciphertext, ct);
     }
 }
