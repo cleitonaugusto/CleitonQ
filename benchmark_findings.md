@@ -192,7 +192,7 @@ CleitonQ is a post-quantum, relay-transparent authentication library for embedde
 CleitonQ delivers on its promises:
 - ✅ Post-quantum security (NIST FIPS 203/204 algorithms)
 - ✅ Relay-transparent authentication (CLEITONQ_CHUNK survives all hops)
-- ✅ Production-ready code (64/64 tests passing)
+- ✅ 64/64 tests passing (not independently audited)
 - ✅ Measurable performance (microsecond-range for critical ops)
 - ✅ Clear migration path (hybrid mode + documented trade-offs)
 
