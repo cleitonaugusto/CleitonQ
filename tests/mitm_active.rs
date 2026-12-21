@@ -86,7 +86,10 @@ fn mitm_cross_session_replay_rejected_by_nonce() {
     // What CleitonQ does guarantee: once nonce 5 is recorded as last_nonce,
     // no replay of that exact packet (or anything <= 5) is ever accepted
     // again on that same tracked state.
-    assert!(vk.verify(&captured, 5).is_none(), "replay at recorded nonce must fail");
+    assert!(
+        vk.verify(&captured, 5).is_none(),
+        "replay at recorded nonce must fail"
+    );
 }
 
 /// Attacker relays a ground-station-signed command unmodified but tries to

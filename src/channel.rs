@@ -67,9 +67,9 @@ pub enum ChannelDomain {
 impl ChannelDomain {
     pub(crate) fn salt(self) -> &'static [u8] {
         match self {
-            Self::C2        => b"cleitonq-c2-v1",
+            Self::C2 => b"cleitonq-c2-v1",
             Self::Telemetry => b"cleitonq-telemetry-v1",
-            Self::Mesh      => b"cleitonq-mesh-v1",
+            Self::Mesh => b"cleitonq-mesh-v1",
             Self::Custom(s) => s,
         }
     }
@@ -99,7 +99,9 @@ impl AuthChannel {
 
     /// Creates a channel directly from a pre-derived key (e.g. env var PSK).
     pub fn from_raw_key(key: [u8; 32]) -> Self {
-        Self { key: Zeroizing::new(key) }
+        Self {
+            key: Zeroizing::new(key),
+        }
     }
 
     /// Signs `payload` with `nonce` and returns the full wire packet.
@@ -126,7 +128,7 @@ impl AuthChannel {
             return None;
         }
 
-        let tag_start   = packet.len() - 32;
+        let tag_start = packet.len() - 32;
         let nonce_start = tag_start - 8;
 
         // Authenticate before anti-replay check.
@@ -150,7 +152,10 @@ mod tests {
 
     fn channel_pair(domain: ChannelDomain) -> (AuthChannel, AuthChannel) {
         let key = [0x42u8; 32];
-        (AuthChannel::new(&key, domain), AuthChannel::new(&key, domain))
+        (
+            AuthChannel::new(&key, domain),
+            AuthChannel::new(&key, domain),
+        )
     }
 
     #[test]
@@ -184,7 +189,7 @@ mod tests {
     #[test]
     fn test_domain_separation() {
         let key = [0xABu8; 32];
-        let c2   = AuthChannel::new(&key, ChannelDomain::C2);
+        let c2 = AuthChannel::new(&key, ChannelDomain::C2);
         let mesh = AuthChannel::new(&key, ChannelDomain::Mesh);
         // A C2-signed packet must NOT verify on the mesh channel
         let packet = c2.sign(b"cmd", 1);

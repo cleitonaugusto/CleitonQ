@@ -89,11 +89,14 @@ fn flags(rest: &[String]) -> HashMap<String, String> {
 }
 
 fn need<'a>(f: &'a HashMap<String, String>, k: &str) -> Result<&'a String, String> {
-    f.get(k).ok_or_else(|| format!("missing required flag --{k}"))
+    f.get(k)
+        .ok_or_else(|| format!("missing required flag --{k}"))
 }
 
 fn parse_u64(f: &HashMap<String, String>, k: &str) -> Result<u64, String> {
-    need(f, k)?.parse().map_err(|_| format!("--{k} must be a number"))
+    need(f, k)?
+        .parse()
+        .map_err(|_| format!("--{k} must be a number"))
 }
 
 /// `anchor_nonce || window_start || window_end || packet_count` (28 bytes LE).
@@ -121,7 +124,8 @@ fn commit(macs: &[u8]) -> Result<[u8; 32], String> {
 fn cmd_gen_key(f: &HashMap<String, String>) -> Result<(), String> {
     let prefix = need(f, "out")?;
     let sk = SigningKey::generate();
-    sk.save(&format!("{prefix}.sk")).map_err(|e| format!("{e:?}"))?;
+    sk.save(&format!("{prefix}.sk"))
+        .map_err(|e| format!("{e:?}"))?;
     sk.verifying_key()
         .save(&format!("{prefix}.vk"))
         .map_err(|e| format!("{e:?}"))?;
@@ -159,13 +163,18 @@ fn cmd_verify(f: &HashMap<String, String>) -> Result<(), String> {
     // Default to 0, but reject a non-numeric value rather than silently ignoring
     // it — an auditor must not believe they set a replay floor when they did not.
     let last_nonce = match f.get("last-nonce") {
-        Some(s) => s.parse().map_err(|_| "--last-nonce must be a number".to_string())?,
+        Some(s) => s
+            .parse()
+            .map_err(|_| "--last-nonce must be a number".to_string())?,
         None => 0,
     };
 
     match verify(&vk, &anchor, &macs, last_nonce) {
         Ok(n) => {
-            println!("VERIFIED  anchor_nonce={n}  commands={}", macs.len() / MAC_BYTES);
+            println!(
+                "VERIFIED  anchor_nonce={n}  commands={}",
+                macs.len() / MAC_BYTES
+            );
             println!("the archive is exactly what the signer authenticated; untampered.");
             Ok(())
         }
@@ -180,7 +189,8 @@ fn verify(vk: &VerifyingKey, anchor: &[u8], macs: &[u8], last_nonce: u64) -> Res
         .ok_or("bad signature, malformed anchor, or replayed anchor nonce")?;
     // Require the anchor domain tag: a command signature (which lacks it) can
     // never be accepted here, even under the same ML-DSA key.
-    if payload.len() < ANCHOR_DOMAIN.len() + 32 || &payload[..ANCHOR_DOMAIN.len()] != ANCHOR_DOMAIN {
+    if payload.len() < ANCHOR_DOMAIN.len() + 32 || &payload[..ANCHOR_DOMAIN.len()] != ANCHOR_DOMAIN
+    {
         return Err("not an anchor: missing domain tag".into());
     }
     let committed = &payload[payload.len() - 32..];
@@ -216,12 +226,24 @@ fn cmd_demo() -> Result<(), String> {
         println!("[{}] {label}", if passed { "PASS" } else { "FAIL" });
     };
 
-    check("intact archive verifies", true, verify(&vk, &anchor, &macs, 0));
+    check(
+        "intact archive verifies",
+        true,
+        verify(&vk, &anchor, &macs, 0),
+    );
 
     let mut bad = macs.clone();
     bad[100 * MAC_BYTES] ^= 0x01;
-    check("single-bit tampering detected", false, verify(&vk, &anchor, &bad, 0));
-    check("replayed anchor nonce rejected", false, verify(&vk, &anchor, &macs, 1));
+    check(
+        "single-bit tampering detected",
+        false,
+        verify(&vk, &anchor, &bad, 0),
+    );
+    check(
+        "replayed anchor nonce rejected",
+        false,
+        verify(&vk, &anchor, &macs, 1),
+    );
     check(
         "wrong signing key rejected",
         false,

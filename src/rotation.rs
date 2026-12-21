@@ -42,9 +42,9 @@
 //! ([`crate::rotation`] tracks the wire format; a v2 could add a signed
 //! `RevocationNotice` chained from a higher-trust root key).
 
+use crate::dsa::{SigningKey, VerifyingKey};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
-use crate::dsa::{SigningKey, VerifyingKey};
 
 /// Identifies a signing key across rotations. Must never be reused once
 /// assigned — reusing an ID after revocation would let a registry that
@@ -68,7 +68,10 @@ impl RotatingSigningKey {
     /// the target [`KeyRegistry`].
     #[cfg(feature = "std")]
     pub fn generate(id: KeyId) -> Self {
-        Self { id, inner: SigningKey::generate() }
+        Self {
+            id,
+            inner: SigningKey::generate(),
+        }
     }
 
     /// Generates a fresh key bound to `id` using the provided CSPRNG.
@@ -76,7 +79,10 @@ impl RotatingSigningKey {
     where
         R: rand_core::CryptoRng,
     {
-        Self { id, inner: SigningKey::generate_from_rng(rng) }
+        Self {
+            id,
+            inner: SigningKey::generate_from_rng(rng),
+        }
     }
 
     pub fn id(&self) -> KeyId {
@@ -130,11 +136,7 @@ impl KeyRegistry {
     /// Verifies a `RotatingSigningKey`-produced packet: extracts the key
     /// ID, rejects it if revoked or unknown, then delegates to the
     /// corresponding [`VerifyingKey`]. Returns `(payload, nonce, key_id)`.
-    pub fn verify<'a>(
-        &self,
-        packet: &'a [u8],
-        last_nonce: u64,
-    ) -> Option<(&'a [u8], u64, KeyId)> {
+    pub fn verify<'a>(&self, packet: &'a [u8], last_nonce: u64) -> Option<(&'a [u8], u64, KeyId)> {
         if packet.len() < ID_OVERHEAD {
             return None;
         }
@@ -174,7 +176,10 @@ mod tests {
         registry.register(signer.id(), signer.verifying_key());
 
         let packet = signer.sign(b"land=true", 1);
-        assert!(registry.verify(&packet, 0).is_some(), "valid before revocation");
+        assert!(
+            registry.verify(&packet, 0).is_some(),
+            "valid before revocation"
+        );
 
         registry.revoke(KeyId(7));
         assert!(
@@ -203,12 +208,24 @@ mod tests {
 
         let old_packet = old_signer.sign(b"cmd_old", 1);
         let new_packet = new_signer.sign(b"cmd_new", 1);
-        assert!(registry.verify(&old_packet, 0).is_some(), "old key still trusted mid-rotation");
-        assert!(registry.verify(&new_packet, 0).is_some(), "new key trusted immediately");
+        assert!(
+            registry.verify(&old_packet, 0).is_some(),
+            "old key still trusted mid-rotation"
+        );
+        assert!(
+            registry.verify(&new_packet, 0).is_some(),
+            "new key trusted immediately"
+        );
 
         registry.revoke(old_signer.id());
-        assert!(registry.verify(&old_packet, 0).is_none(), "old key revoked after rotation completes");
-        assert!(registry.verify(&new_packet, 0).is_some(), "new key unaffected by old key's revocation");
+        assert!(
+            registry.verify(&old_packet, 0).is_none(),
+            "old key revoked after rotation completes"
+        );
+        assert!(
+            registry.verify(&new_packet, 0).is_some(),
+            "new key unaffected by old key's revocation"
+        );
     }
 
     #[test]

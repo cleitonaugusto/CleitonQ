@@ -16,8 +16,8 @@
 
 use cleitonq::dsa::{SigningKey, OVERHEAD};
 use mavlink::dialects::common::{
-    MavCmd, MavFrame as MavPositionFrame, MavMessage, COMMAND_LONG_DATA,
-    SET_POSITION_TARGET_LOCAL_NED_DATA, PositionTargetTypemask,
+    MavCmd, MavFrame as MavPositionFrame, MavMessage, PositionTargetTypemask, COMMAND_LONG_DATA,
+    SET_POSITION_TARGET_LOCAL_NED_DATA,
 };
 use mavlink::peek_reader::PeekReader;
 use mavlink::{MavHeader, MavlinkVersion};
@@ -101,9 +101,13 @@ fn main() {
         println!("         total_packet     = {} bytes", signed_packet.len());
 
         // ---- Drone: verify and decode -------------------------------------------
-        let (verified_bytes, recv_nonce) =
-            vk.verify(&signed_packet, 0).expect("valid signature must verify");
-        assert_eq!(verified_bytes, wire_bytes, "wire bytes must survive roundtrip");
+        let (verified_bytes, recv_nonce) = vk
+            .verify(&signed_packet, 0)
+            .expect("valid signature must verify");
+        assert_eq!(
+            verified_bytes, wire_bytes,
+            "wire bytes must survive roundtrip"
+        );
 
         let mut reader = PeekReader::<_, 280>::new(verified_bytes);
         let (_decoded_header, decoded_msg) =
@@ -126,13 +130,19 @@ fn main() {
     // ---- Tampered frame ------------------------------------------------------------
     let mut tampered = packet.clone();
     tampered[3] ^= 0xFF;
-    assert!(vk.verify(&tampered, 0).is_none(), "tampered frame must be rejected");
+    assert!(
+        vk.verify(&tampered, 0).is_none(),
+        "tampered frame must be rejected"
+    );
     println!("[sec]    TAMPERED MAVLINK FRAME: REJECTED (ML-DSA-87 signature invalid)");
 
     // ---- Forged command (wrong key) -------------------------------------------------
     let attacker_sk = SigningKey::generate();
     let forged = attacker_sk.sign(&wire_bytes, 43);
-    assert!(vk.verify(&forged, 0).is_none(), "forged command must be rejected");
+    assert!(
+        vk.verify(&forged, 0).is_none(),
+        "forged command must be rejected"
+    );
     println!("[sec]    FORGED COMMAND (wrong key): REJECTED");
 
     println!("\nMAVLink v2 + CleitonQ ML-DSA-87 integration demo complete.");

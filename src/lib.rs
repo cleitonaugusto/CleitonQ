@@ -67,6 +67,8 @@
 extern crate alloc;
 
 pub mod channel;
+#[cfg(any(feature = "alloc", feature = "std"))]
+pub mod cleitonq_chunk;
 pub mod dsa;
 #[cfg(feature = "fips205")]
 pub mod fips205;
@@ -83,20 +85,24 @@ pub mod signer;
 /// Convenience re-exports for the most common types.
 pub mod prelude {
     pub use crate::channel::{AuthChannel, ChannelDomain};
-    pub use crate::dsa::{SigningKey, VerifyingKey};
-    pub use crate::kem;
-    pub use crate::nonce::{SimpleNonce, SimpleNonceTracker};
-    #[cfg(target_has_atomic = "64")]
-    pub use crate::nonce::{AtomicNonce, NonceTracker};
-    pub use crate::rotation::{KeyId, KeyRegistry, RotatingSigningKey};
     #[cfg(any(feature = "alloc", feature = "std"))]
-    pub use crate::sealed::{SealedChannel, SEALED_OVERHEAD};
-    pub use crate::signer::{InMemorySigner, Signer, SignerError};
+    pub use crate::cleitonq_chunk::{
+        CleitonqChunk, CleitonqSessionInit, CleitonqSessionInitFragment, CleitonqSignedCmd,
+        CleitonqSignedCmdFragment,
+    };
+    pub use crate::dsa::{SigningKey, VerifyingKey};
     #[cfg(feature = "fips205")]
     pub use crate::fips205::{
         DefaultProfile, RevocationProfile, RevocationSigner, RevocationVerifier, SLH_SIG_BYTES,
         SLH_SK_BYTES, SLH_VK_BYTES,
     };
+    pub use crate::kem;
+    #[cfg(target_has_atomic = "64")]
+    pub use crate::nonce::{AtomicNonce, NonceTracker};
+    pub use crate::nonce::{SimpleNonce, SimpleNonceTracker};
+    pub use crate::rotation::{KeyId, KeyRegistry, RotatingSigningKey};
+    #[cfg(any(feature = "alloc", feature = "std"))]
+    pub use crate::sealed::{SealedChannel, SEALED_OVERHEAD};
 }
 
 /// CleitonQ crate version.

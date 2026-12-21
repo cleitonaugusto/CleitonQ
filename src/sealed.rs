@@ -68,8 +68,8 @@
 //! ```
 
 use alloc::vec::Vec;
-use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce, Tag};
 use chacha20poly1305::aead::{AeadInPlace, KeyInit};
+use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce, Tag};
 use sha3::{Digest, Sha3_256};
 use zeroize::Zeroizing;
 
@@ -99,9 +99,9 @@ fn derive_seal_key(session_key: &[u8; 32], domain: ChannelDomain) -> Zeroizing<[
 fn domain_prefix(domain: ChannelDomain) -> u32 {
     // Unique 32-bit prefix per domain — prevents cross-domain nonce collisions.
     match domain {
-        ChannelDomain::C2        => 0x434C_5132, // "CLQ2"
+        ChannelDomain::C2 => 0x434C_5132,        // "CLQ2"
         ChannelDomain::Telemetry => 0x434C_5154, // "CLQT"
-        ChannelDomain::Mesh      => 0x434C_514D, // "CLQM"
+        ChannelDomain::Mesh => 0x434C_514D,      // "CLQM"
         ChannelDomain::Custom(_) => 0x434C_5155, // "CLQU"
     }
 }
@@ -142,7 +142,10 @@ impl SealedChannel {
     /// Use only when you have already performed key derivation externally
     /// (e.g., from a hardware KDF). For normal use, prefer [`Self::new`].
     pub fn from_raw_key(key: [u8; 32], domain: ChannelDomain) -> Self {
-        Self { key: Zeroizing::new(key), domain }
+        Self {
+            key: Zeroizing::new(key),
+            domain,
+        }
     }
 
     /// Seal `payload`: encrypt-and-authenticate, prepend counter.
@@ -228,7 +231,10 @@ mod tests {
 
     fn channel_pair(domain: ChannelDomain) -> (SealedChannel, SealedChannel) {
         let key = [0x42u8; 32];
-        (SealedChannel::new(&key, domain), SealedChannel::new(&key, domain))
+        (
+            SealedChannel::new(&key, domain),
+            SealedChannel::new(&key, domain),
+        )
     }
 
     #[test]
@@ -318,7 +324,10 @@ mod tests {
         let rx_telem = SealedChannel::new(&key, ChannelDomain::Telemetry);
         let sealed = tx_c2.seal(b"ARM", 1);
         let mut buf = sealed;
-        assert!(rx_telem.open(&mut buf, 0).is_none(), "cross-domain open must fail");
+        assert!(
+            rx_telem.open(&mut buf, 0).is_none(),
+            "cross-domain open must fail"
+        );
     }
 
     #[test]
@@ -341,7 +350,8 @@ mod tests {
         rx.open(&mut b1, 0).expect("counter=1 must be accepted");
         // Skip counter=2 — counter=3 still accepted (monotonic, not sequential)
         let mut b3 = p3;
-        rx.open(&mut b3, 1).expect("counter=3 must be accepted after counter=1");
+        rx.open(&mut b3, 1)
+            .expect("counter=3 must be accepted after counter=1");
     }
 
     #[test]
@@ -369,8 +379,10 @@ mod tests {
         let auth_packet = auth.sign(b"cmd", 1);
         let mut buf = auth_packet;
         if buf.len() >= SEALED_OVERHEAD {
-            assert!(sealed_ch.open(&mut buf, 0).is_none(),
-                "AuthChannel packet must not open in SealedChannel");
+            assert!(
+                sealed_ch.open(&mut buf, 0).is_none(),
+                "AuthChannel packet must not open in SealedChannel"
+            );
         }
     }
 }

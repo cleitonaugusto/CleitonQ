@@ -21,7 +21,10 @@ fn main() {
 
     // ---- Ground station: establish forward-secret session ---------------------
     let (ciphertext, gs_session_key) = cleitonq::kem::encapsulate("/tmp/cq_ek.bin").unwrap();
-    println!("[gs]     ML-KEM encapsulation: {} bytes ciphertext", ciphertext.len());
+    println!(
+        "[gs]     ML-KEM encapsulation: {} bytes ciphertext",
+        ciphertext.len()
+    );
 
     let c2_tx = AuthChannel::new(&gs_session_key, ChannelDomain::C2);
 
@@ -30,8 +33,11 @@ fn main() {
     let drone_session_key = cleitonq::kem::decapsulate(&dk, &ciphertext).unwrap();
     println!("[drone]  ML-KEM decapsulation: session key recovered");
 
-    assert_eq!(gs_session_key.as_ref(), drone_session_key.as_ref(),
-        "BUG: session keys must match");
+    assert_eq!(
+        gs_session_key.as_ref(),
+        drone_session_key.as_ref(),
+        "BUG: session keys must match"
+    );
 
     let c2_rx = AuthChannel::new(&drone_session_key, ChannelDomain::C2);
 
@@ -45,16 +51,19 @@ fn main() {
     let mut last_nonce = 0u64;
     for (payload, nonce) in commands {
         let packet = c2_tx.sign(payload, nonce);
-        let (recovered, recv_nonce) = c2_rx.verify(&packet, last_nonce)
+        let (recovered, recv_nonce) = c2_rx
+            .verify(&packet, last_nonce)
             .expect("authentication failed");
 
         assert_eq!(recovered, payload);
         assert_eq!(recv_nonce, nonce);
         last_nonce = recv_nonce;
 
-        println!("[cmd]    nonce={nonce} payload=\"{}\" overhead={}B",
+        println!(
+            "[cmd]    nonce={nonce} payload=\"{}\" overhead={}B",
             std::str::from_utf8(payload).unwrap(),
-            packet.len() - payload.len());
+            packet.len() - payload.len()
+        );
     }
 
     // ---- Domain separation: telemetry channel ---------------------------------

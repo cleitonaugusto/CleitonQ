@@ -87,8 +87,8 @@
 use alloc::vec::Vec;
 
 use slh_dsa::{
-    ParameterSet,
     signature::{Keypair as _, Signer as _, Verifier as _},
+    ParameterSet,
 };
 
 // The profile types are part of this module's public surface: a caller choosing
@@ -259,7 +259,11 @@ mod tests {
         let msg = b"revoke subject=CLQD-4F2A timestamp=2026-06-25T00:00:00Z";
         let sig = signer.sign(msg);
 
-        assert_eq!(sig.len(), P::SIG_BYTES, "signature length must match the profile");
+        assert_eq!(
+            sig.len(),
+            P::SIG_BYTES,
+            "signature length must match the profile"
+        );
         assert_eq!(signer.to_bytes().len(), P::SK_BYTES);
         assert_eq!(verifier.to_bytes().len(), P::VK_BYTES);
         assert!(verifier.verify(msg, &sig));
@@ -302,9 +306,24 @@ mod tests {
     fn declared_sizes_match_reality() {
         fn check<P: RevocationProfile>() {
             let s = RevocationSigner::<P>::generate();
-            assert_eq!(s.to_bytes().len(), P::SK_BYTES, "SK_BYTES wrong for {}", P::NAME);
-            assert_eq!(s.verifying_key().to_bytes().len(), P::VK_BYTES, "VK_BYTES wrong for {}", P::NAME);
-            assert_eq!(s.sign(b"x").len(), P::SIG_BYTES, "SIG_BYTES wrong for {}", P::NAME);
+            assert_eq!(
+                s.to_bytes().len(),
+                P::SK_BYTES,
+                "SK_BYTES wrong for {}",
+                P::NAME
+            );
+            assert_eq!(
+                s.verifying_key().to_bytes().len(),
+                P::VK_BYTES,
+                "VK_BYTES wrong for {}",
+                P::NAME
+            );
+            assert_eq!(
+                s.sign(b"x").len(),
+                P::SIG_BYTES,
+                "SIG_BYTES wrong for {}",
+                P::NAME
+            );
         }
         check::<Sha2_128s>();
         check::<Sha2_192s>();
@@ -322,9 +341,18 @@ mod tests {
         // The default profile is category 5, and the compatibility constants
         // describe it. A change to the default that forgot these would fail here.
         assert_eq!(<DefaultProfile as RevocationProfile>::NIST_CATEGORY, 5);
-        assert_eq!(SLH_SK_BYTES, <DefaultProfile as RevocationProfile>::SK_BYTES);
-        assert_eq!(SLH_VK_BYTES, <DefaultProfile as RevocationProfile>::VK_BYTES);
-        assert_eq!(SLH_SIG_BYTES, <DefaultProfile as RevocationProfile>::SIG_BYTES);
+        assert_eq!(
+            SLH_SK_BYTES,
+            <DefaultProfile as RevocationProfile>::SK_BYTES
+        );
+        assert_eq!(
+            SLH_VK_BYTES,
+            <DefaultProfile as RevocationProfile>::VK_BYTES
+        );
+        assert_eq!(
+            SLH_SIG_BYTES,
+            <DefaultProfile as RevocationProfile>::SIG_BYTES
+        );
     }
 
     /// A key or signature from one profile must not be accepted by another.
@@ -340,7 +368,9 @@ mod tests {
         assert!(!b.verifying_key().verify(msg, &sig_a));
 
         // And key material does not cross profiles either.
-        assert!(RevocationVerifier::<Sha2_192s>::from_bytes(&a.verifying_key().to_bytes()).is_none());
+        assert!(
+            RevocationVerifier::<Sha2_192s>::from_bytes(&a.verifying_key().to_bytes()).is_none()
+        );
         assert!(RevocationSigner::<Sha2_192s>::from_bytes(&a.to_bytes()).is_none());
     }
 

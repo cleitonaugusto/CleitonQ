@@ -59,7 +59,12 @@ impl AtomicNonce {
             if current == u64::MAX {
                 return u64::MAX;
             }
-            match self.0.compare_exchange(current, current + 1, Ordering::Relaxed, Ordering::Relaxed) {
+            match self.0.compare_exchange(
+                current,
+                current + 1,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
                 Ok(_) => return current,
                 Err(observed) => current = observed,
             }
@@ -89,7 +94,10 @@ impl NonceTracker {
             if nonce <= current {
                 return false;
             }
-            match self.0.compare_exchange(current, nonce, Ordering::AcqRel, Ordering::Acquire) {
+            match self
+                .0
+                .compare_exchange(current, nonce, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return true,
                 Err(observed) => current = observed,
             }
@@ -196,7 +204,10 @@ mod tests {
         let mut all = HashSet::new();
         for t in threads {
             for nonce in t.join().unwrap() {
-                assert!(all.insert(nonce), "nonce {nonce} emitted twice — race in AtomicNonce::next");
+                assert!(
+                    all.insert(nonce),
+                    "nonce {nonce} emitted twice — race in AtomicNonce::next"
+                );
             }
         }
         assert_eq!(all.len(), 8000);
@@ -208,7 +219,10 @@ mod tests {
         let t = NonceTracker::new(0);
         assert!(t.accept(5));
         assert!(!t.accept(5), "exact replay must be rejected");
-        assert!(!t.accept(3), "regression below last-accepted must be rejected");
+        assert!(
+            !t.accept(3),
+            "regression below last-accepted must be rejected"
+        );
         assert!(t.accept(6));
         assert_eq!(t.last_accepted(), 6);
     }
@@ -226,14 +240,15 @@ mod tests {
             .map(|_| {
                 let tracker = Arc::clone(&tracker);
                 let nonces = nonces.clone();
-                thread::spawn(move || {
-                    nonces.iter().filter(|&&n| tracker.accept(n)).count()
-                })
+                thread::spawn(move || nonces.iter().filter(|&&n| tracker.accept(n)).count())
             })
             .collect();
 
         let total_accepted: usize = threads.into_iter().map(|t| t.join().unwrap()).sum();
-        assert_eq!(total_accepted, 500, "each nonce must be accepted exactly once across all threads");
+        assert_eq!(
+            total_accepted, 500,
+            "each nonce must be accepted exactly once across all threads"
+        );
         assert_eq!(tracker.last_accepted(), 500);
     }
 

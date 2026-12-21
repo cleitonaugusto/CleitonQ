@@ -11,8 +11,8 @@
 //!
 //! All backends produce the same wire format as `SigningKey::sign()`.
 
-use alloc::vec::Vec;
 use crate::dsa::{SigningKey, VerifyingKey};
+use alloc::vec::Vec;
 
 /// Error returned by signing operations.
 ///
@@ -75,7 +75,9 @@ impl InMemorySigner {
 
     /// Constructs from a 32-byte seed.
     pub fn from_seed(seed: &[u8]) -> Result<Self, crate::dsa::Error> {
-        Ok(Self { key: SigningKey::from_seed_bytes(seed)? })
+        Ok(Self {
+            key: SigningKey::from_seed_bytes(seed)?,
+        })
     }
 
     /// Returns a reference to the underlying `SigningKey` for cases where
@@ -135,7 +137,7 @@ mod tests {
 
         let packet = signer.sign(b"DISARM", 10).unwrap();
         assert!(vk.verify(&packet, 10).is_none()); // nonce 10 not > last_accepted 10
-        assert!(vk.verify(&packet, 9).is_some());  // 10 > 9 — accepted
+        assert!(vk.verify(&packet, 9).is_some()); // 10 > 9 — accepted
     }
 
     #[cfg(feature = "std")]

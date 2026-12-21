@@ -40,10 +40,7 @@
 
 use alloc::vec::Vec;
 use core::fmt;
-use ml_dsa::{
-    EncodedSignature, EncodedVerifyingKey,
-    Generate, Keypair, MlDsa87, Signer, Verifier,
-};
+use ml_dsa::{EncodedSignature, EncodedVerifyingKey, Generate, Keypair, MlDsa87, Signer, Verifier};
 
 /// Write secret key material to disk with owner-only permissions (0600).
 #[cfg(feature = "std")]
@@ -97,8 +94,7 @@ impl SigningKey {
 
     /// Constructs a signing key from a 32-byte seed (C API / in-memory use).
     pub fn from_seed_bytes(seed: &[u8]) -> Result<Self, Error> {
-        let s = ml_dsa::Seed::try_from(seed)
-            .map_err(|_| Error::InvalidKey)?;
+        let s = ml_dsa::Seed::try_from(seed).map_err(|_| Error::InvalidKey)?;
         Ok(Self(ml_dsa::SigningKey::<MlDsa87>::from_seed(&s)))
     }
 
@@ -114,8 +110,7 @@ impl SigningKey {
     #[cfg(feature = "std")]
     pub fn load(path: &str) -> Result<Self, Error> {
         let bytes = std::fs::read(path).map_err(Error::Io)?;
-        let seed = ml_dsa::Seed::try_from(bytes.as_slice())
-            .map_err(|_| Error::InvalidKey)?;
+        let seed = ml_dsa::Seed::try_from(bytes.as_slice()).map_err(|_| Error::InvalidKey)?;
         Ok(Self(ml_dsa::SigningKey::<MlDsa87>::from_seed(&seed)))
     }
 
@@ -154,8 +149,8 @@ pub struct VerifyingKey(ml_dsa::VerifyingKey<MlDsa87>);
 impl VerifyingKey {
     /// Constructs a verifying key from raw 2592-byte encoding (C API / in-memory use).
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        let encoded = EncodedVerifyingKey::<MlDsa87>::try_from(bytes)
-            .map_err(|_| Error::InvalidKey)?;
+        let encoded =
+            EncodedVerifyingKey::<MlDsa87>::try_from(bytes).map_err(|_| Error::InvalidKey)?;
         Ok(Self(ml_dsa::VerifyingKey::<MlDsa87>::decode(&encoded)))
     }
 
@@ -195,11 +190,11 @@ impl VerifyingKey {
             return None;
         }
 
-        let sig_start   = packet.len() - SIG_BYTES;
+        let sig_start = packet.len() - SIG_BYTES;
         let nonce_start = sig_start - 8;
 
         let signed_data = &packet[..sig_start];
-        let sig_bytes   = &packet[sig_start..];
+        let sig_bytes = &packet[sig_start..];
 
         let encoded = EncodedSignature::<MlDsa87>::try_from(sig_bytes).ok()?;
         let sig = ml_dsa::Signature::<MlDsa87>::decode(&encoded)?;
@@ -348,7 +343,10 @@ mod tests {
         let seed = [0x42u8; SK_SEED_BYTES];
         let sk1 = SigningKey::from_seed_bytes(&seed).unwrap();
         let sk2 = SigningKey::from_seed_bytes(&seed).unwrap();
-        assert_eq!(sk1.verifying_key().to_bytes(), sk2.verifying_key().to_bytes());
+        assert_eq!(
+            sk1.verifying_key().to_bytes(),
+            sk2.verifying_key().to_bytes()
+        );
     }
 
     #[test]
@@ -360,8 +358,8 @@ mod tests {
         let vk = sk.verifying_key().to_bytes();
         // First 16 bytes of vk for seed=[0x42;32] — regenerate with gen_kat if ml-dsa is updated.
         let expected_prefix = [
-            0x8a, 0x9d, 0x3f, 0x21, 0xd2, 0xe9, 0xcb, 0xbd,
-            0xc7, 0x5e, 0xf8, 0xf9, 0x3f, 0xbd, 0x6f, 0xf4,
+            0x8a, 0x9d, 0x3f, 0x21, 0xd2, 0xe9, 0xcb, 0xbd, 0xc7, 0x5e, 0xf8, 0xf9, 0x3f, 0xbd,
+            0x6f, 0xf4,
         ];
         assert_eq!(&vk[..16], &expected_prefix);
         assert_eq!(vk.len(), VK_BYTES);

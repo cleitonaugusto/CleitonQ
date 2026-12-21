@@ -62,8 +62,8 @@ pub enum HybridMode {
 impl core::fmt::Display for HybridMode {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::PqOnly      => f.write_str("pq-only"),
-            Self::Hybrid      => f.write_str("hybrid"),
+            Self::PqOnly => f.write_str("pq-only"),
+            Self::Hybrid => f.write_str("hybrid"),
             Self::ClassicOnly => f.write_str("classic-only"),
         }
     }
@@ -119,10 +119,10 @@ pub enum HybridError {
 impl core::fmt::Display for HybridError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::InvalidPublicKey  => f.write_str("invalid X25519 public key"),
+            Self::InvalidPublicKey => f.write_str("invalid X25519 public key"),
             Self::InvalidCiphertext => f.write_str("invalid ML-KEM ciphertext"),
-            Self::Encapsulation     => f.write_str("ML-KEM encapsulation failed"),
-            Self::Decapsulation     => f.write_str("ML-KEM decapsulation failed"),
+            Self::Encapsulation => f.write_str("ML-KEM encapsulation failed"),
+            Self::Decapsulation => f.write_str("ML-KEM decapsulation failed"),
         }
     }
 }
@@ -163,9 +163,12 @@ impl HybridEncapsulator {
     ///
     /// Send the ciphertext to the drone; keep the session key local.
     pub fn encapsulate(&self) -> Result<(Vec<u8>, Zeroizing<[u8; 32]>), HybridError> {
-        let x25519_ss = Zeroizing::new(*self.x25519_sk
-            .diffie_hellman(&self.peer_x25519_pk)
-            .as_bytes());
+        let x25519_ss = Zeroizing::new(
+            *self
+                .x25519_sk
+                .diffie_hellman(&self.peer_x25519_pk)
+                .as_bytes(),
+        );
 
         let (ct, ml_kem_ss) = crate::kem::encapsulate_raw(&self.peer_ml_kem_ek)
             .map_err(|_| HybridError::Encapsulation)?;
@@ -206,9 +209,12 @@ impl HybridDecapsulator {
 
     /// Decapsulate the ciphertext and recover the hybrid session key.
     pub fn decapsulate(&self, ct: &[u8]) -> Result<Zeroizing<[u8; 32]>, HybridError> {
-        let x25519_ss = Zeroizing::new(*self.x25519_sk
-            .diffie_hellman(&self.peer_x25519_pk)
-            .as_bytes());
+        let x25519_ss = Zeroizing::new(
+            *self
+                .x25519_sk
+                .diffie_hellman(&self.peer_x25519_pk)
+                .as_bytes(),
+        );
 
         let ml_kem_ss = crate::kem::decapsulate_from_seed(&self.ml_kem_dk_seed, ct)
             .map_err(|_| HybridError::Decapsulation)?;
@@ -269,12 +275,12 @@ mod tests {
         // Pre-provisioned X25519 key pairs (GCS + drone)
         let gcs_x25519_sk = [0xAA_u8; 32];
         let drone_x25519_sk = [0xBB_u8; 32];
-        let gcs_x25519_pk: [u8; 32] = *x25519_dalek::PublicKey::from(
-            &x25519_dalek::StaticSecret::from(gcs_x25519_sk)
-        ).as_bytes();
-        let drone_x25519_pk: [u8; 32] = *x25519_dalek::PublicKey::from(
-            &x25519_dalek::StaticSecret::from(drone_x25519_sk)
-        ).as_bytes();
+        let gcs_x25519_pk: [u8; 32] =
+            *x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(gcs_x25519_sk))
+                .as_bytes();
+        let drone_x25519_pk: [u8; 32] =
+            *x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(drone_x25519_sk))
+                .as_bytes();
 
         // Drone ML-KEM key pair
         let drone_kem = KemKeyPair::generate();
@@ -289,7 +295,10 @@ mod tests {
         let dec = HybridDecapsulator::new(drone_x25519_sk, gcs_x25519_pk, drone_dk_seed.to_vec());
         let drone_key = dec.decapsulate(&ct).unwrap();
 
-        assert_eq!(*gcs_key, *drone_key, "GCS and drone must derive the same session key");
+        assert_eq!(
+            *gcs_key, *drone_key,
+            "GCS and drone must derive the same session key"
+        );
     }
 
     #[test]
@@ -301,12 +310,12 @@ mod tests {
         let drone_x25519_sk = [0xBB_u8; 32];
         let wrong_drone_x25519_sk = [0xCC_u8; 32]; // impersonator
 
-        let drone_x25519_pk: [u8; 32] = *x25519_dalek::PublicKey::from(
-            &x25519_dalek::StaticSecret::from(drone_x25519_sk)
-        ).as_bytes();
-        let gcs_x25519_pk: [u8; 32] = *x25519_dalek::PublicKey::from(
-            &x25519_dalek::StaticSecret::from(gcs_x25519_sk)
-        ).as_bytes();
+        let drone_x25519_pk: [u8; 32] =
+            *x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(drone_x25519_sk))
+                .as_bytes();
+        let gcs_x25519_pk: [u8; 32] =
+            *x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(gcs_x25519_sk))
+                .as_bytes();
 
         let drone_kem = KemKeyPair::generate();
         let drone_ek = drone_kem.ek_bytes();
@@ -316,11 +325,13 @@ mod tests {
         let (ct, gcs_key) = enc.encapsulate().unwrap();
 
         // Drone with wrong X25519 key
-        let dec_wrong = HybridDecapsulator::new(
-            wrong_drone_x25519_sk, gcs_x25519_pk, drone_dk_seed.to_vec()
-        );
+        let dec_wrong =
+            HybridDecapsulator::new(wrong_drone_x25519_sk, gcs_x25519_pk, drone_dk_seed.to_vec());
         let wrong_key = dec_wrong.decapsulate(&ct).unwrap();
 
-        assert_ne!(*gcs_key, *wrong_key, "wrong X25519 key must yield different session key");
+        assert_ne!(
+            *gcs_key, *wrong_key,
+            "wrong X25519 key must yield different session key"
+        );
     }
 }

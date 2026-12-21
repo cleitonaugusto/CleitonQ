@@ -60,6 +60,15 @@ extern "C" {
 #define CLEITONQ_DOMAIN_TELEMETRY   1  /**< Outbound telemetry (drone → GCS). */
 #define CLEITONQ_DOMAIN_MESH        2  /**< Inter-drone mesh.                  */
 
+/* ── CLEITONQ_CHUNK ────────────────────────────────────────────────────── */
+
+#define CLEITONQ_CHUNK_FRAME_TYPE_SIGNED_CMD 0 /**< CLEITONQ_CHUNK frame type: SIGNED_CMD (0) */
+#define CLEITONQ_CHUNK_FRAME_TYPE_SESSION_INIT 1 /**< CLEITONQ_CHUNK frame type: SESSION_INIT (1) */
+#define CLEITONQ_CHUNK_MAX_DATA 245 /**< Maximum data per CLEITONQ_CHUNK fragment (bytes) */
+#define CLEITONQ_CHUNK_TOTAL_SIZE 255 /**< Total size of a CLEITONQ_CHUNK message (bytes) */
+#define CLEITONQ_CHUNK_SIGNED_CMD_NEEDS 20 /**< Fragments needed for SIGNED_CMD with 40B payload */
+#define CLEITONQ_CHUNK_SESSION_INIT_NEEDS 7 /**< Fragments needed for SESSION_INIT */
+
 /* ── Opaque types ─────────────────────────────────────────────────────────── */
 
 /** Authenticated channel (HMAC-SHA3-256). */

@@ -139,8 +139,8 @@ impl KemKeyPair {
     #[cfg(feature = "std")]
     pub fn load_decapsulation_key(dk_path: &str) -> Result<DecapsulationKey<MlKem1024>, Error> {
         let bytes = std::fs::read(dk_path).map_err(Error::Io)?;
-        let seed = ml_kem::array::Array::try_from(bytes.as_slice())
-            .map_err(|_| Error::InvalidKey)?;
+        let seed =
+            ml_kem::array::Array::try_from(bytes.as_slice()).map_err(|_| Error::InvalidKey)?;
         Ok(DecapsulationKey::<MlKem1024>::from_seed(seed))
     }
 
@@ -149,10 +149,8 @@ impl KemKeyPair {
     pub fn load_encapsulation_key(ek_path: &str) -> Result<EncapsulationKey<MlKem1024>, Error> {
         let bytes = std::fs::read(ek_path).map_err(Error::Io)?;
         let arr: ml_kem::kem::Key<EncapsulationKey<MlKem1024>> =
-            ml_kem::array::Array::try_from(bytes.as_slice())
-                .map_err(|_| Error::InvalidKey)?;
-        EncapsulationKey::<MlKem1024>::new(&arr)
-            .map_err(|_| Error::InvalidKey)
+            ml_kem::array::Array::try_from(bytes.as_slice()).map_err(|_| Error::InvalidKey)?;
+        EncapsulationKey::<MlKem1024>::new(&arr).map_err(|_| Error::InvalidKey)
     }
 }
 
@@ -171,10 +169,8 @@ pub fn encapsulate(ek_path: &str) -> Result<(Vec<u8>, SessionKey), Error> {
 /// Encapsulate using raw EK bytes and OS CSPRNG (no file I/O).
 #[cfg(feature = "std")]
 pub fn encapsulate_raw(ek_bytes: &[u8]) -> Result<(Vec<u8>, SessionKey), Error> {
-    let arr = ml_kem::array::Array::try_from(ek_bytes)
-        .map_err(|_| Error::InvalidKey)?;
-    let ek = EncapsulationKey::<MlKem1024>::new(&arr)
-        .map_err(|_| Error::InvalidKey)?;
+    let arr = ml_kem::array::Array::try_from(ek_bytes).map_err(|_| Error::InvalidKey)?;
+    let ek = EncapsulationKey::<MlKem1024>::new(&arr).map_err(|_| Error::InvalidKey)?;
     let (ct, ss) = ek.encapsulate();
     let mut key = Zeroizing::new([0u8; SESSION_KEY_BYTES]);
     key.copy_from_slice(ss.as_ref());
@@ -191,10 +187,8 @@ pub fn encapsulate_raw_with_rng<R>(
 where
     R: rand_core::CryptoRng + ?Sized,
 {
-    let arr = ml_kem::array::Array::try_from(ek_bytes)
-        .map_err(|_| Error::InvalidKey)?;
-    let ek = EncapsulationKey::<MlKem1024>::new(&arr)
-        .map_err(|_| Error::InvalidKey)?;
+    let arr = ml_kem::array::Array::try_from(ek_bytes).map_err(|_| Error::InvalidKey)?;
+    let ek = EncapsulationKey::<MlKem1024>::new(&arr).map_err(|_| Error::InvalidKey)?;
     let (ct, ss) = ek.encapsulate_with_rng(rng);
     let mut key = Zeroizing::new([0u8; SESSION_KEY_BYTES]);
     key.copy_from_slice(ss.as_ref());
@@ -203,8 +197,7 @@ where
 
 /// Decapsulate using raw DK seed bytes (no file I/O).
 pub fn decapsulate_from_seed(dk_seed: &[u8], ciphertext: &[u8]) -> Result<SessionKey, Error> {
-    let seed = ml_kem::array::Array::try_from(dk_seed)
-        .map_err(|_| Error::InvalidKey)?;
+    let seed = ml_kem::array::Array::try_from(dk_seed).map_err(|_| Error::InvalidKey)?;
     let dk = DecapsulationKey::<MlKem1024>::from_seed(seed);
     decapsulate(&dk, ciphertext)
 }
@@ -215,10 +208,8 @@ pub fn decapsulate(
     ciphertext: &[u8],
 ) -> Result<SessionKey, Error> {
     use ml_kem::Ciphertext;
-    let ct = Ciphertext::<MlKem1024>::try_from(ciphertext)
-        .map_err(|_| Error::Decapsulation)?;
-    let ss = dk.try_decapsulate(&ct)
-        .map_err(|_| Error::Decapsulation)?;
+    let ct = Ciphertext::<MlKem1024>::try_from(ciphertext).map_err(|_| Error::Decapsulation)?;
+    let ss = dk.try_decapsulate(&ct).map_err(|_| Error::Decapsulation)?;
     let mut key = Zeroizing::new([0u8; SESSION_KEY_BYTES]);
     key.copy_from_slice(ss.as_ref());
     Ok(key)
@@ -263,7 +254,11 @@ mod tests {
         let (dk, ek) = MlKem1024::generate_keypair();
         let (ct, k_gs) = ek.encapsulate();
         let k_drone = dk.try_decapsulate(&ct).expect("decapsulation must succeed");
-        assert_eq!(ss_bytes(&k_gs), ss_bytes(&k_drone), "shared secrets must match");
+        assert_eq!(
+            ss_bytes(&k_gs),
+            ss_bytes(&k_drone),
+            "shared secrets must match"
+        );
     }
 
     #[cfg(feature = "std")]

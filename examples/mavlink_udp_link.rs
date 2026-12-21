@@ -88,7 +88,11 @@ fn main() {
     thread::sleep(Duration::from_millis(50));
 
     let gs_socket = UdpSocket::bind("127.0.0.1:0").expect("bind ground station socket");
-    let header = MavHeader { system_id: 255, component_id: 0, sequence: 1 };
+    let header = MavHeader {
+        system_id: 255,
+        component_id: 0,
+        sequence: 1,
+    };
     let wire_bytes = to_v2_bytes(header, &arm_command());
     let nonce_gen = AtomicNonce::new(1);
 
@@ -102,18 +106,30 @@ fn main() {
     }
 
     // Replay: resend the exact same bytes captured off the wire — drone must reject.
-    gs_socket.send_to(&last_sent, drone_addr).expect("send replay");
+    gs_socket
+        .send_to(&last_sent, drone_addr)
+        .expect("send replay");
     thread::sleep(Duration::from_millis(20));
 
     // Tamper: flip a bit in a freshly-signed packet before sending.
     let mut tampered = sk.sign(&wire_bytes, nonce_gen.next());
     let last_byte = tampered.len() - 1;
     tampered[last_byte] ^= 0xFF;
-    gs_socket.send_to(&tampered, drone_addr).expect("send tampered");
+    gs_socket
+        .send_to(&tampered, drone_addr)
+        .expect("send tampered");
 
     let (accepted, rejected) = drone.join().expect("drone thread");
-    println!("\n[result] accepted={accepted} rejected={rejected} (expected 5 accepted, 2 rejected)");
-    assert_eq!(accepted, 5, "all 5 legitimate packets must be accepted over the real socket");
-    assert_eq!(rejected, 2, "replay and tampered packet must both be rejected");
+    println!(
+        "\n[result] accepted={accepted} rejected={rejected} (expected 5 accepted, 2 rejected)"
+    );
+    assert_eq!(
+        accepted, 5,
+        "all 5 legitimate packets must be accepted over the real socket"
+    );
+    assert_eq!(
+        rejected, 2,
+        "replay and tampered packet must both be rejected"
+    );
     println!("UDP link test passed: signed MAVLink v2 frames survive a real socket round-trip.");
 }

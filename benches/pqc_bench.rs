@@ -8,15 +8,15 @@
 //! Run with:
 //!   cargo bench
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
-#[cfg(feature = "fips205")]
-use std::time::Duration;
 use cleitonq::{
     channel::{AuthChannel, ChannelDomain},
     dsa::SigningKey,
     kem::{self, KemKeyPair},
 };
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use ml_kem::{kem::Encapsulate, Kem, MlKem1024};
+#[cfg(feature = "fips205")]
+use std::time::Duration;
 
 fn bench_kem(c: &mut Criterion) {
     let mut group = c.benchmark_group("ML-KEM-1024");
@@ -150,9 +150,7 @@ fn bench_full_handshake(c: &mut Criterion) {
 /// Run with: `cargo bench --features fips205 --bench pqc_bench -- SLH-DSA`
 #[cfg(feature = "fips205")]
 fn bench_slh_dsa(c: &mut Criterion) {
-    use cleitonq::fips205::{
-        RevocationProfile, RevocationSigner, Sha2_128s, Sha2_192s, Sha2_256s,
-    };
+    use cleitonq::fips205::{RevocationProfile, RevocationSigner, Sha2_128s, Sha2_192s, Sha2_256s};
 
     const MSG: &[u8] = b"revoke subject=CLQD-4F2A reason=key-compromise";
 
@@ -168,7 +166,8 @@ fn bench_slh_dsa(c: &mut Criterion) {
         // sample count criterion allows and a bounded measurement window.
         {
             let mut slow = c.benchmark_group(format!("SLH-DSA/{name}"));
-            slow.sample_size(10).measurement_time(Duration::from_secs(20));
+            slow.sample_size(10)
+                .measurement_time(Duration::from_secs(20));
             slow.bench_function("keygen", |b| {
                 b.iter(|| black_box(RevocationSigner::<P>::generate()));
             });
