@@ -46,3 +46,24 @@ jobs:
 
       - name: Test
         run: cargo test
+
+  hybrid:
+    name: Hybrid X25519 + ML-KEM-1024
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --features hybrid --all-targets -- -D warnings
+      - run: cargo test --features hybrid
+
+  docs:
+    name: rustdoc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo doc --no-deps --features hybrid,fips205
+        env:
+          RUSTDOCFLAGS: -D warnings
