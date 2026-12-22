@@ -79,3 +79,67 @@ jobs:
           merge-multiple: true
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  # Dogfood: sign every built distribution with a post-quantum DSSE / in-toto
+  # attestation (ML-DSA-87) via pqm, and attach the envelopes to the release.
+  # Inert until configured — if the PQM_SIGNING_KEY secret is absent this job is a
+  # green no-op and never blocks the PyPI publish. One-time setup:
+  #   1. Locally: `PQM_PASSPHRASE='…' pqm init`; move .pqm/keys/root.key OFFLINE.
+  #   2. Commit the PUBLIC trust material: .pqm/pqm.lock, .pqm/keylog, .pqm/keys/root.pub.
+  #   3. Secrets: PQM_SIGNING_KEY = base64 of .pqm/keys/signing-1.key; PQM_PASSPHRASE.
+  #   4. Publish your root fingerprint in the README so consumers can verify.
+  #   Guide: https://github.com/cleitonaugusto/pqm/blob/main/docs/github-action.md
+  attest:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [linux, macos, windows, sdist]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to upload the attestations to the release
+    steps:
+      - name: Check whether a signing key is configured
+        id: guard
+        env:
+          SIGNING_KEY_B64: ${{ secrets.PQM_SIGNING_KEY }}
+        run: |
+          if [ -z "${SIGNING_KEY_B64:-}" ]; then
+            echo "No PQM_SIGNING_KEY secret — skipping attestation (see job comment)."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.guard.outputs.configured == 'true'
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.guard.outputs.configured == 'true'
+
+      - name: Download the built distributions
+        if: steps.guard.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+
+      - name: Restore the signing key from the secret
+        if: steps.guard.outputs.configured == 'true'
+        env:
+          SIGNING_KEY_B64: ${{ secrets.PQM_SIGNING_KEY }}
+        run: |
+          mkdir -p .pqm/keys
+          printf '%s' "$SIGNING_KEY_B64" | base64 -d > .pqm/keys/signing-1.key
+          chmod 600 .pqm/keys/signing-1.key
+
+      - name: Attest the distributions
+        id: attest
+        if: steps.guard.outputs.configured == 'true'
+        uses: cleitonaugusto/pqm/.github/actions/pqm-attest@v0.9.0
+        with:
+          files: 'dist/*.whl dist/*.tar.gz'
+          passphrase: ${{ secrets.PQM_PASSPHRASE }}
+
+      - name: Attach the attestations to the release
+        if: steps.guard.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" ${{ steps.attest.outputs.envelopes }}
